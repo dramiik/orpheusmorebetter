@@ -117,6 +117,9 @@ logs/
 .venv/
 notes.txt
 
+# Fleet IDE
+.fleet/
+
 # macOS
 .DS_Store
 

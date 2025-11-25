@@ -2,6 +2,8 @@
 
 import configparser
 import argparse
+import operator
+import unicodedata
 
 import pickle
 
@@ -78,6 +80,23 @@ def formats_needed(group: TorrentGroup, torrent: Torrent, supported_formats: lis
     needed_formats = torrent.allowed_transcodes.difference(current_formats)
     return needed_formats
 
+def normalize(text):
+    # Normalize to NFC (composed form)
+    return unicodedata.normalize("NFC", text)
+
+def find_directory(root_dir, target_dir):
+    target_dir = normalize(target_dir)
+    print(f"Looking for directory '{target_dir}' in '{root_dir}'.")
+    for dirpath, dirnames, _ in os.walk(root_dir):
+        for dirname in dirnames:
+            dirname_n = normalize(dirname)
+            full_path = os.path.join(dirpath, dirname_n)
+            # print(f"checking: {full_path}")
+            if operator.contains(dirname_n, target_dir):
+                print(full_path)
+                return full_path
+    print("No matching directory found.")
+    return None
 
 def main():
     if not os.path.exists("logs/"):
@@ -362,6 +381,9 @@ def main():
         flac_dir = None
         flac_file = None
 
+        print(f"data_dir=='{data_dir}")
+        print(f"torrent.filePath=='{torrent.filePath}")
+        # print(f"torrent.fileList=='{torrent.fileList}")
         if torrent.filePath is None:
             for d in data_dir:
                 flac_file = os.path.join(
@@ -383,10 +405,8 @@ def main():
                 logger.warning(f"Path not found - skipping: {flac_file}")
                 continue
         else:
-            for d in data_dir:
-                flac_dir = os.path.join(d, html.unescape(torrent.filePath))
-                if os.path.exists(flac_dir):
-                    break
+            flac_dir = find_directory(data_dir[0], html.unescape(torrent.filePath))
+            logging.info(f"flac_dir: {flac_dir}")
 
         if flac_dir is None:
             logger.warning(f'Flac dir unset for release {torrentid}')
@@ -438,6 +458,7 @@ def main():
             # on the tracknumber formatting; problems with tracknumber
             # may be fixable when the tags are copied.
             broken_tags = False
+            print(f"transcode.locate(flac_dir={flac_dir}, transcode.ext_matcher(\".flac\")")
             for flac_file in transcode.locate(flac_dir, transcode.ext_matcher(".flac")):
                 (ok, msg) = tagging.check_tags(
                     flac_file, check_tracknumber_format=False
